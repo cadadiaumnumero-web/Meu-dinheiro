@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Meu Dinheiro</title>
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'"><title>Meu Dinheiro</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#820ad1"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
@@ -40,6 +40,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 nav .fab{width:56px;height:56px;border-radius:50%;background:var(--pr);color:#fff;font-size:30px;margin-top:-30px;box-shadow:0 6px 18px #820ad166;padding:0;justify-content:center}.fab:active{transform:scale(.92)}
 #sh{position:fixed;inset:0;display:none;z-index:20}#sh.on{display:block}.bk{position:absolute;inset:0;background:#0008;animation:fi .2s}
 .pn{position:absolute;left:0;right:0;bottom:0;max-width:520px;margin:auto;background:var(--cd);border-radius:26px 26px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto;animation:su .28s cubic-bezier(.2,.8,.2,1)}
+.bdg{font-size:10.5px;font-weight:700;color:var(--pr);border:1px solid var(--pr);border-radius:20px;padding:3px 8px;margin-right:4px}
 #ts{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:#1b1530;color:#fff;padding:10px 16px;border-radius:20px;opacity:0;transition:opacity .25s;z-index:30;pointer-events:none}#ts.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
@@ -47,7 +48,7 @@ nav .fab{width:56px;height:56px;border-radius:50%;background:var(--pr);color:#ff
 <nav><button data-k="home" onclick="go('home')"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</button>
 <button data-k="hist" onclick="go('hist')"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Extrato</button>
 <button class="fab" aria-label="Adicionar" onclick="pick()">+</button>
-<button data-k="save" onclick="go('save')"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4zM4 7l2-3h12l2 3M15 13h2"/></svg>Guardar</button>
+<button data-k="save" onclick="go('save')"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4zM4 7l2-3h12l2 3M15 13h2"/></svg>Carteira</button>
 <button data-k="plan" onclick="go('plan')"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z"/></svg>Planejar</button></nav>
 <div id="sh"></div><div id="ts"></div>
 <script>
@@ -59,9 +60,18 @@ const CN=['Alimentação','Transporte','Moradia','Lazer','Jogos e entretenimento
 const NL={receita:'Nova receita',despesa:'Nova despesa',economia:'Nova economia',investimento:'Novo investimento'},EM={receita:'💰',despesa:'🛒',economia:'🐷',investimento:'📈'};
 const PAY=['Pix','Débito','Crédito','Dinheiro','Transferência'],INV=['CDB','Tesouro Direto','Poupança','Ações','FIIs','Cripto','Outro'],REC=['Salário','Freelance','Presente','Reembolso','Outros'];
 const COL=['#820ad1','#e5484d','#e69a0c','#12a36b','#2f7df6','#e255a1','#17b8c4','#8a8f98','#7c5cff','#ff8a3d'];
-function load(){try{const d=JSON.parse(localStorage.getItem(K));if(d&&Array.isArray(d.tx))return d}catch(e){}return{cats:CN.map(n=>({id:uid(),n})),tx:[],goals:[],lim:{},meta:0,theme:'auto',bk:0}}
+const SCHEMA=1,AKEY=K+'.auto';let LOCK=0,NOTE='';
+const fresh=()=>({v:SCHEMA,cats:CN.map(n=>({id:uid(),n})),tx:[],goals:[],lim:{},meta:0,theme:'auto',bk:0});
+const fp=d=>{const s=ty=>d.tx.filter(t=>t.type==ty).reduce((a,t)=>a+(t.type=='economia'&&t.dir<0?-t.c:t.c),0);return[d.tx.length,s('receita'),s('despesa'),s('economia'),s('investimento'),d.tx.reduce((a,t)=>a+(t.bal??t.c),0),d.goals?.length||0,Object.keys(d.lim||{}).length].join('|')};
+const norm=d=>({...d,v:SCHEMA,cats:Array.isArray(d.cats)?d.cats:CN.map(n=>({id:uid(),n})),goals:Array.isArray(d.goals)?d.goals:[],lim:d.lim&&typeof d.lim=='object'?d.lim:{},meta:Number.isInteger(d.meta)?d.meta:0,theme:['auto','light','dark'].includes(d.theme)?d.theme:'auto',bk:+d.bk||0});
+function autoCopy(raw,why){try{const a=JSON.parse(localStorage.getItem(AKEY)||'[]');a.unshift({t:Date.now(),why,raw});localStorage.setItem(AKEY,JSON.stringify(a.slice(0,3)))}catch(e){}}
+function migrate(raw,d){const a=fp(d);try{localStorage.setItem(K+'.pre',raw)}catch(e){}const n=norm(d);if(fp(n)!=a){NOTE='Atualização dos dados cancelada por segurança. Seus dados continuam intactos.';return d}try{localStorage.setItem(K,JSON.stringify(n))}catch(e){}return n}
+function load(){let raw=null,d=null;try{raw=localStorage.getItem(K);d=JSON.parse(raw)}catch(e){}
+if(d&&Array.isArray(d.tx)){if((d.v||0)>SCHEMA){LOCK=1;return d}if((d.v||0)<SCHEMA)return migrate(raw,d);try{const a=JSON.parse(localStorage.getItem(AKEY)||'[]');if(!a[0]||Date.now()-a[0].t>864e5)autoCopy(raw,'diária')}catch(e){}return d}
+if(raw!=null){try{localStorage.setItem(K+'.corrupt',raw)}catch(e){}try{for(const c of JSON.parse(localStorage.getItem(AKEY)||'[]')){const x=JSON.parse(c.raw);if(Array.isArray(x.tx)){NOTE='Seus dados estavam danificados e foram restaurados da cópia automática de '+new Date(c.t).toLocaleDateString('pt-BR');if((x.v||0)<SCHEMA)return migrate(c.raw,x);try{localStorage.setItem(K,c.raw)}catch(e){}return x}}}catch(e){}}
+return fresh()}
 let D=load(),AK,DN=[],TP={};
-const persist=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast('Erro ao salvar: armazenamento cheio')}};
+const persist=()=>{if(LOCK)return;try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast('Erro ao salvar: armazenamento cheio')}};
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),today=()=>{const d=new Date();return ym(d)+'-'+String(d.getDate()).padStart(2,'0')};
 const shift=(m,n)=>{const[y,o]=m.split('-').map(Number);return ym(new Date(y,o-1+n,1))};
 const MN=m=>new Date(m.slice(0,4),m.slice(5)-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}),ML=m=>new Date(m.slice(0,4),m.slice(5)-1,1).toLocaleDateString('pt-BR',{month:'short'}).replace('.','');
@@ -136,7 +146,7 @@ return`<div class="hero"><small>Planejado para o mês</small><h1>${brl(L)}</h1><
 return`<div class="cd" onclick="limF('${c.id}')"><div class="rw"><b>${esc(c.n)}</b><span>${brl(g)} / ${l?brl(l):'sem limite'}</span></div>${l?`<div class="bar"><i class="${k}" style="width:${Math.min(100,p*100)}%"></i></div><small class="${k}">${p>=1?'⚠ Limite ultrapassado em '+brl(g-l):p>=.8?'⚠ Perto do limite · restam '+brl(l-g):'Ainda pode gastar '+brl(l-g)}</small>`:'<br><small class="mu">Toque para definir um limite mensal</small>'}</div>`}).join('')}
 const limF=id=>ask('Limite mensal: '+cn(id),D.lim[id]?fmt(D.lim[id]):'',v=>{const c=money(v);c>0?D.lim[id]=c:delete D.lim[id];persist();cl();render()},1);
 function sets(){const bk=D.bk?new Date(D.bk).toLocaleDateString('pt-BR'):'nunca';
-return`<div class="cd"><h2>Tema</h2><div class="seg" style="margin:10px 0 0">${[['auto','Automático'],['light','Claro'],['dark','Escuro']].map(([k,l])=>`<button class="${D.theme==k?'on':''}" onclick="D.theme='${k}';persist();render()">${l}</button>`).join('')}</div></div>
+return`<div class="cd"><b>🔒 Modo simulação</b><p class="mu" style="margin:6px 0 0">O Meu Dinheiro é apenas um simulador: não se conecta a bancos, não movimenta dinheiro real e nenhum dado sai do seu aparelho.</p></div><div class="cd"><h2>Tema</h2><div class="seg" style="margin:10px 0 0">${[['auto','Automático'],['light','Claro'],['dark','Escuro']].map(([k,l])=>`<button class="${D.theme==k?'on':''}" onclick="D.theme='${k}';persist();render()">${l}</button>`).join('')}</div></div>
 <div class="cd"><div class="rw"><h2>Categorias de gastos</h2><button class="sb" onclick="catF()">+ Nova</button></div>${D.cats.map(c=>`<div class="it"><div class="ic" style="color:${cc(c.id)}">●</div><div><b>${esc(c.n)}</b></div><button class="ib" onclick="catF('${c.id}')">✎</button><button class="ib" onclick="catD('${c.id}')">✕</button></div>`).join('')}</div>
 <div class="cd"><h2>Seus dados</h2><p class="mu">Os dados ficam salvos só neste aparelho. Último backup: <b>${bk}</b>. Faça backups com frequência e guarde o arquivo no Google Drive ou envie para você mesmo.</p><button class="pb" onclick="backup()">Fazer backup (arquivo)</button><button class="sb" style="width:100%;margin-top:8px" onclick="exp()">Exportar JSON</button><button class="sb" style="width:100%;margin-top:8px" onclick="csv()">Exportar planilha (CSV)</button><button class="sb" style="width:100%;margin-top:8px" onclick="$('#fi').click()">Importar backup</button><input id="fi" type="file" accept=".json,application/json" hidden onchange="imp(this.files[0]);this.value=''"><button class="db" onclick="wipe()">Apagar todos os dados</button></div>`}
 const catF=id=>ask(id?'Renomear categoria':'Nova categoria',id?cn(id):'',v=>{v=v.trim();if(!v)return;id?D.cats.find(c=>c.id==id).n=v:D.cats.push({id:uid(),n:v});persist();cl();render()});
@@ -145,13 +155,25 @@ function dl(n,x,t){const a=document.createElement('a');a.href=URL.createObjectUR
 const exp=()=>dl('meu-dinheiro-dados.json',JSON.stringify(D,null,1),'application/json');
 function backup(){dl(`backup-meu-dinheiro-${today()}.json`,JSON.stringify(D),'application/json');D.bk=Date.now();persist();render();toast('Backup gerado ✓')}
 function csv(){const q=x=>`"${String(x??'').replace(/"/g,'""')}"`;dl('meu-dinheiro.csv','\ufeffData;Tipo;Descrição;Categoria;Valor;Pagamento;Observações\n'+[...D.tx].sort((a,b)=>a.d.localeCompare(b.d)).map(t=>[t.d,t.type+(t.dir<0?' (retirada)':''),t.desc,catn(t),fmt(t.c),t.pay,t.note].map(q).join(';')).join('\n'),'text/csv')}
-function imp(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.tx)||!Array.isArray(d.cats))throw 0;d.tx.forEach(t=>{if(!Number.isInteger(t.c)||t.c<=0||!/^\d{4}-\d\d-\d\d$/.test(t.d)||!NL[t.type])throw 0});if(!confirm(`Importar ${d.tx.length} movimentações? Os dados atuais serão substituídos (uma cópia de segurança fica guardada no aparelho).`))return;localStorage.setItem(K+'.prev',JSON.stringify(D));D={goals:[],lim:{},meta:0,theme:'auto',bk:0,...d};persist();render();toast('Importado ✓')}catch(e){toast('Arquivo inválido')}};r.readAsText(f)}
+const isD=x=>{if(typeof x!='string'||!/^\d{4}-\d\d-\d\d$/.test(x))return 0;const t=new Date(x+'T12:00');return!isNaN(t)&&ym(t)+'-'+String(t.getDate()).padStart(2,'0')==x},str=(x,n)=>String(x??'').slice(0,n),mi=x=>Number.isInteger(x)&&x>=0&&x<=1e13;
+function clean(d){if(!d||typeof d!='object'||!Array.isArray(d.tx)||!Array.isArray(d.cats))throw'não é um backup do Meu Dinheiro';if((d.v||0)>SCHEMA)throw'o arquivo é de uma versão mais nova do app';
+const ids=new Set(),cats=d.cats.map((c,i)=>{if(!c||typeof c.id!='string'||!c.id||typeof c.n!='string'||!c.n.trim())throw'categoria '+(i+1)+' inválida';return{id:str(c.id,40),n:str(c.n,60)}});
+const tx=d.tx.map((t,i)=>{const e=m=>{throw`movimentação ${i+1}: ${m}`};if(!t||!NL[t.type])e('tipo inválido');if(!Number.isInteger(t.c)||t.c<=0||t.c>1e13)e('valor inválido');if(!isD(t.d))e('data inválida');if(typeof t.id!='string'||!t.id||ids.has(t.id))e('identificador inválido ou repetido');ids.add(t.id);
+const o={id:str(t.id,40),type:t.type,c:t.c,desc:str(t.desc,200),d:t.d,pay:str(t.pay,40),note:str(t.note,500),cat:str(t.cat,60)};
+if(t.type=='economia'){if(t.dir!==1&&t.dir!==-1)e('direção inválida');o.dir=t.dir;o.g=str(t.g,40)}
+if(t.type=='investimento'){o.inst=str(t.inst,80);if(t.bal!=null){if(!mi(t.bal))e('saldo inválido');o.bal=t.bal}}return o});
+const goals=(d.goals||[]).map((g,i)=>{if(!g||typeof g.id!='string'||typeof g.n!='string'||!Number.isInteger(g.t)||g.t<=0)throw'meta '+(i+1)+' inválida';return{id:str(g.id,40),n:str(g.n,80),t:g.t}}),lim={};
+Object.entries(d.lim||{}).forEach(([k,v])=>{if(!Number.isInteger(v)||v<=0)throw'limite inválido';lim[k]=v});if(d.meta!=null&&!mi(d.meta))throw'meta mensal inválida';
+return{v:d.v||0,cats,tx,goals,lim,meta:d.meta||0,theme:d.theme,bk:+d.bk||0}}
+function imp(f){if(!f)return;const r=new FileReader();r.onload=()=>{let d;try{d=clean(JSON.parse(r.result))}catch(e){return toast('Arquivo recusado: '+(typeof e=='string'?e:'JSON inválido'))}
+if(!confirm(`Importar ${d.tx.length} movimentações? Os dados atuais serão substituídos (uma cópia de segurança fica guardada no aparelho).`))return;
+try{localStorage.setItem(K+'.prev',JSON.stringify(D));autoCopy(JSON.stringify(D),'antes de importar')}catch(e){}D=norm(d);persist();render();toast('Importado ✓')};r.readAsText(f)}
 function wipe(){if(confirm('Apagar TODOS os dados? Faça um backup antes.')&&confirm('Tem certeza? Isso não pode ser desfeito.')){localStorage.setItem(K+'.prev',JSON.stringify(D));localStorage.removeItem(K);D=load();persist();S.tab='home';render()}}
 /* núcleo */
 function theme(){const t=D.theme=='auto'?(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):D.theme;document.documentElement.dataset.t=t;$('meta[name=theme-color]').content=t=='dark'?'#0e0a16':'#820ad1'}
 const mv=n=>{S.m=shift(S.m,n);render()};
-function render(){theme();const V={home,hist,save:savg,plan,set:sets},h=S.tab=='set'?`<div class="hd"><button class="ib" onclick="go('home')">‹</button><h2>Ajustes</h2></div>`:`<div class="hd"><button class="ib" onclick="mv(-1)">‹</button><h2>${MN(S.m)}</h2><button class="ib" onclick="mv(1)">›</button><span style="flex:1"></span><button class="ib" onclick="go('set')" aria-label="Ajustes">⚙</button></div>`;
+function render(){theme();document.querySelector('nav').style.display=LOCK?'none':'';if(LOCK){$('#v').innerHTML='<div class="cd"><h2>Atualize o app</h2><p>Seus dados foram criados por uma versão mais nova do Meu Dinheiro. Para protegê-los, nada foi alterado. Feche e abra o app com internet para atualizar.</p></div>';return}const V={home,hist,save:savg,plan,set:sets},h=S.tab=='set'?`<div class="hd"><button class="ib" onclick="go('home')">‹</button><h2>Ajustes</h2></div>`:`<div class="hd"><button class="ib" onclick="mv(-1)">‹</button><h2>${MN(S.m)}</h2><button class="ib" onclick="mv(1)">›</button><span style="flex:1"></span><span class="bdg">Simulação</span><button class="ib" onclick="go('set')" aria-label="Ajustes">⚙</button></div>`;
 $('#v').innerHTML=h+V[S.tab]();document.querySelectorAll('nav [data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k==S.tab))}
 function go(t){S.tab=t;render();scrollTo(0,0)}
-render();navigator.storage?.persist?.();if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();if(NOTE)setTimeout(()=>toast(NOTE),600);navigator.storage?.persist?.();if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
